@@ -40,6 +40,17 @@
           </div>
         </div>
       </div>
+      <div id="replyBox" class="confirm-overlay hidden">
+        <div class="card confirm-panel">
+          <p id="replyMsg">回覆留言（對方 App 會跳出提醒）</p>
+          <textarea id="replyBody" rows="5" style="width:100%;margin:10px 0"></textarea>
+          <p id="replyErr" class="err hidden"></p>
+          <div class="actions">
+            <button type="button" id="replyOk">送出回覆</button>
+            <button type="button" class="ghost" id="replyNo">取消</button>
+          </div>
+        </div>
+      </div>
       <div class="row" id="stats"></div>
 
       <div id="homeView">
@@ -47,6 +58,7 @@
           <button type="button" class="tab on" data-page="accounts">帳戶</button>
           <button type="button" class="tab" data-page="owners">店主</button>
           <button type="button" class="tab" data-page="shops">店舖</button>
+          <button type="button" class="tab" data-page="feedback">留言</button>
         </nav>
         <div id="pageAccounts" class="card page">
           <p class="mono">// 帳戶</p>
@@ -61,6 +73,11 @@
           <p class="mono">// 店舖 · 開通與訂閱</p>
           <div id="shops"></div>
         </div>
+        <div id="pageFeedback" class="card page hidden">
+          <p class="mono">// 問題與建議</p>
+          <p class="hint">三類：操作問題／功能建議／模組開發。可回覆（對方 App 跳窗）；也可標已處理。</p>
+          <div id="feedbackList"></div>
+        </div>
       </div>
 
       <div id="accountView" class="hidden">
@@ -74,8 +91,8 @@
       </div>
     </section>
   </div>
-  <script src="config.js?v=20260922b"></script>
+  <script src="config.js?v=20261005a"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=20260922b"></script>
+  <script src="app.js?v=20261005a"></script>
 </body>
 </html>

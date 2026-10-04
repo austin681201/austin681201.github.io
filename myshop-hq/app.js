@@ -83,6 +83,43 @@ function askConfirm(message) {
   });
 }
 
+function askReplyText(message) {
+  return new Promise((resolve) => {
+    const box = $('replyBox');
+    const input = $('replyBody');
+    const err = $('replyErr');
+    $('replyMsg').textContent = message || '回覆留言（對方 App 會跳出提醒）';
+    input.value = '';
+    errBox('replyErr', '');
+    show(box, true);
+    input.focus();
+    const ok = $('replyOk');
+    const no = $('replyNo');
+    const done = (v) => {
+      show(box, false);
+      ok.removeEventListener('click', onOk);
+      no.removeEventListener('click', onNo);
+      box.removeEventListener('click', onBox);
+      resolve(v);
+    };
+    const onOk = () => {
+      const txt = String(input.value || '').trim();
+      if (!txt) {
+        errBox('replyErr', '回覆不可空白');
+        return;
+      }
+      done(txt);
+    };
+    const onNo = () => done(null);
+    const onBox = (ev) => {
+      if (ev.target === box) done(null);
+    };
+    ok.addEventListener('click', onOk);
+    no.addEventListener('click', onNo);
+    box.addEventListener('click', onBox);
+  });
+}
+
 async function notifyMbGrant(expoToken, amount) {
   const to = String(expoToken || '').trim();
   if (!to || !Number.isFinite(amount) || amount < 1) return;
@@ -175,7 +212,7 @@ async function rpc(name, args) {
   return data;
 }
 
-const PAGES = ['accounts', 'owners', 'shops'];
+const PAGES = ['accounts', 'owners', 'shops', 'feedback'];
 let currentPage = 'accounts';
 
 function pageEl(page) {
@@ -189,6 +226,64 @@ function showPage(page) {
   document.querySelectorAll('#tabs .tab').forEach((btn) => {
     btn.classList.toggle('on', btn.getAttribute('data-page') === page);
   });
+  if (page === 'feedback') void loadFeedback();
+}
+
+async function loadFeedback() {
+  const box = $('feedbackList');
+  if (!box) return;
+  box.innerHTML = '<p class="hint">載入中…</p>';
+  try {
+    const data = await rpc('hq_list_feedback', { p_token: token(), p_limit: 80 });
+    if (!data?.ok) {
+      box.innerHTML = `<p class="err">${esc(data?.error || '讀取失敗')}</p>`;
+      return;
+    }
+    const rows = data.rows || [];
+    if (!rows.length) {
+      box.innerHTML = '<p class="hint">目前沒有留言。</p>';
+      return;
+    }
+    box.innerHTML = table(
+      ['時間', '類型', '狀態', '客戶', '客人碼', '版號', '內容', '回覆', ''],
+      rows,
+      (r) => {
+        const kindMap = {
+          ops: '操作問題',
+          feature: '功能建議',
+          module: '模組開發',
+          bug: '操作問題',
+          idea: '功能建議',
+        };
+        const kind = kindMap[r.kind] || esc(r.kind || '—');
+        const st = r.status === 'done' ? '<span class="tag">已處理</span>' : '<span class="tag warn">未讀</span>';
+        const who = esc(r.display_name || '—');
+        const when = esc(String(r.created_at || '').replace('T', ' ').slice(0, 16));
+        const reply = r.reply_body
+          ? `<div style="max-width:200px;white-space:pre-wrap;color:#3D6B4F">${esc(r.reply_body)}</div>`
+          : '<span class="hint">尚未回覆</span>';
+        const act = [
+          `<button type="button" data-act="feedback-reply" data-id="${esc(r.id)}">回覆</button>`,
+          r.status === 'done'
+            ? `<button type="button" class="ghost" data-act="feedback-open" data-id="${esc(r.id)}">重開</button>`
+            : `<button type="button" class="ghost" data-act="feedback-done" data-id="${esc(r.id)}">已處理</button>`,
+        ].join(' ');
+        return [
+          when,
+          kind,
+          st,
+          who,
+          esc(r.guest_code || '—'),
+          esc(r.app_version || '—'),
+          `<div style="max-width:240px;white-space:pre-wrap">${esc(r.body)}</div>`,
+          reply,
+          act,
+        ];
+      },
+    );
+  } catch (e) {
+    box.innerHTML = `<p class="err">${esc(e.message || '讀取失敗')}</p>`;
+  }
 }
 
 function pickSearchPage(data) {
@@ -570,6 +665,38 @@ document.addEventListener('click', (e) => {
   void (async () => {
     errBox('deskErr', '');
     try {
+      if (act === 'feedback-done' || act === 'feedback-open') {
+        const fid = t.getAttribute('data-id');
+        if (!fid) return;
+        const data = await rpc('hq_mark_feedback', {
+          p_token: token(),
+          p_id: fid,
+          p_done: act === 'feedback-done',
+        });
+        if (!data?.ok) {
+          errBox('deskErr', data?.error || '更新失敗');
+          return;
+        }
+        await loadFeedback();
+        return;
+      }
+      if (act === 'feedback-reply') {
+        const fid = t.getAttribute('data-id');
+        if (!fid) return;
+        const txt = await askReplyText('回覆留言（對方 App 會跳出提醒）');
+        if (txt == null) return;
+        const data = await rpc('hq_reply_feedback', {
+          p_token: token(),
+          p_id: fid,
+          p_body: txt,
+        });
+        if (!data?.ok) {
+          errBox('deskErr', data?.error || '回覆失敗');
+          return;
+        }
+        await loadFeedback();
+        return;
+      }
       if (act === 'save-user-note') {
         const note = $('userNote')?.value ?? '';
         const data = await rpc('hq_set_note', {
