@@ -245,7 +245,7 @@ async function loadFeedback() {
       return;
     }
     box.innerHTML = table(
-      ['時間', '類型', '狀態', '客戶', '客人碼', '版號', '內容', '回覆', ''],
+      ['時間', '類型', '狀態', 'Agent', '客戶', '客人碼', '版號', '內容', '回覆', ''],
       rows,
       (r) => {
         const kindMap = {
@@ -256,7 +256,14 @@ async function loadFeedback() {
           idea: '功能建議',
         };
         const kind = kindMap[r.kind] || esc(r.kind || '—');
-        const st = r.status === 'done' ? '<span class="tag">已處理</span>' : '<span class="tag warn">未讀</span>';
+        let st = '<span class="tag warn">未讀</span>';
+        if (r.status === 'done') st = '<span class="tag">已處理</span>';
+        if (r.status === 'needs_human') st = '<span class="tag warn">待人工</span>';
+        const agent = r.agent_intent
+          ? `<span class="hint">${esc(r.agent_intent)}</span>${
+              r.agent_note ? `<div class="hint">${esc(r.agent_note)}</div>` : ''
+            }`
+          : '<span class="hint">—</span>';
         const who = esc(r.display_name || '—');
         const when = esc(String(r.created_at || '').replace('T', ' ').slice(0, 16));
         const reply = r.reply_body
@@ -272,6 +279,7 @@ async function loadFeedback() {
           when,
           kind,
           st,
+          agent,
           who,
           esc(r.guest_code || '—'),
           esc(r.app_version || '—'),
@@ -310,14 +318,20 @@ function rowBanned(u) {
 }
 
 function renderOverview(data) {
+  // 前三點合併：帳號／店主／店舖 → 一格；另加活躍店、M幣消耗、待人工（僅電腦總部）
+  const merged =
+    data.users != null && data.owners != null && data.shops != null
+      ? `${data.users}／${data.owners}／${data.shops}`
+      : null;
   const stats = [
-    ['帳號', data.users],
-    ['店主', data.owners],
-    ['店舖', data.shops],
-    ['訂單', data.orders],
-    ['今天訂單', data.orders_today],
-    ['停權', data.banned],
-  ].filter(([, v]) => v != null);
+    merged != null ? ['帳／主／店', merged] : null,
+    data.active_shops_7d != null ? ['活躍店(7日)', data.active_shops_7d] : null,
+    data.mb_spent_7d != null ? ['M幣消耗(7日)', data.mb_spent_7d] : null,
+    data.orders != null ? ['訂單', data.orders] : null,
+    data.orders_today != null ? ['今天訂單', data.orders_today] : null,
+    data.feedback_needs_human != null ? ['待人工', data.feedback_needs_human] : null,
+    data.banned != null ? ['停權', data.banned] : null,
+  ].filter(Boolean);
 
   if (stats.length) {
     $('stats').innerHTML = stats
