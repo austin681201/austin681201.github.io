@@ -1,0 +1,8 @@
+node_modules/
+Pods/
+.env
+*.p8
+*.aab
+*.ipa
+.seed-credentials.local.json
+.DS_Store
